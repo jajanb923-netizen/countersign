@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CounterSign — a service counter that speaks both languages</title>
+<meta name="description" content="CounterSign lets a Deaf customer sign at a pharmacy, clinic, bank or school counter and be understood — and lets staff reply in ASL. Built on Sign-Speak IRIS 5.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the counter</a>
+<header class="topbar">
+  <div class="brand" aria-label="CounterSign">
+    <span class="brand-mark" aria-hidden="true">🤟</span>
+    <div>
+      <strong>CounterSign</strong>
+      <span class="brand-sub">A service counter that speaks both languages</span>
+    </div>
+  </div>
+  <div class="mode-switch" role="group" aria-label="Mode">
+    <button id="modeDemo" class="mode-btn is-active" aria-pressed="true">Demo mode</button>
+    <button id="modeLive" class="mode-btn" aria-pressed="false">Live API mode</button>
+  </div>
+</header>
+
+<div id="modeBanner" class="banner banner-demo" role="status">
+  <strong>Demo mode — simulated.</strong> No camera, no API key, no credits used.
+  Press “Simulate next signed turn” to walk the full conversation, including the
+  low-confidence repair step. Switch to Live API mode to use real IRIS 5 recognition.
+</div>
+
+<main id="main" class="layout">
+  <section class="panel panel-signer" aria-labelledby="signerHeading">
+    <h2 id="signerHeading">1 · The signer</h2>
+    <p class="panel-sub">Signing is the primary language here — not a fallback.</p>
+
+    <label class="field-label" for="scenario">Counter</label>
+    <select id="scenario">
+      <option value="pharmacy">Pharmacy counter</option>
+      <option value="clinic">Clinic front desk</option>
+      <option value="bank">Bank service counter</option>
+      <option value="school">School office</option>
+    </select>
+
+    <div class="video-wrap">
+      <video id="cameraPreview" autoplay muted playsinline aria-label="Camera preview"></video>
+      <div id="videoPlaceholder" class="video-placeholder">
+        <p><strong>Your signing space</strong></p>
+        <p>Frame your head, torso and both hands. Landscape works best.
+           Sign at your normal speed — slowing down lowers accuracy.</p>
+      </div>
+      <div id="recIndicator" class="rec-indicator" hidden>● Recording <span id="recTimer">0:00</span></div>
+    </div>
+
+    <div class="btn-row">
+      <button id="btnSimulate" class="btn btn-primary">Simulate next signed turn</button>
+    </div>
+    <div class="btn-row live-only" hidden>
+      <button id="btnCamera" class="btn">Turn camera on</button>
+      <button id="btnRecord" class="btn btn-primary" disabled>Record signed turn</button>
+      <label class="btn btn-file" for="fileUpload">Upload ASL video</label>
+      <input id="fileUpload" type="file" accept="video/*" hidden>
+    </div>
+    <p class="hint live-only" hidden>Turns are capped at 45 seconds. Video is sent to
+      Sign-Speak for recognition and is not stored by CounterSign.</p>
+
+    <div id="repairBox" class="repair" hidden role="alertdialog" aria-labelledby="repairTitle">
+      <h3 id="repairTitle">Please confirm — we are not sure we understood</h3>
+      <p>We read: <strong id="repairText"></strong>
+         <span id="repairConf" class="conf-badge conf-low"></span></p>
+      <p class="hint">Staff will not act on an uncertain reading. Confirm it, type what
+         you meant, or sign it again.</p>
+      <div class="btn-row">
+        <button id="btnRepairConfirm" class="btn btn-primary">Yes, that is right</button>
+        <button id="btnRepairResign" class="btn">Sign it again</button>
+      </div>
+      <label class="field-label" for="repairType">Or type what you meant</label>
+      <div class="btn-row">
+        <input id="repairType" type="text" placeholder="Type the corrected sentence" autocomplete="off">
+        <button id="btnRepairTyped" class="btn">Use typed text</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel panel-convo" aria-labelledby="convoHeading">
+    <h2 id="convoHeading">Conversation</h2>
+    <p class="panel-sub">Large text, both directions, with a confidence badge on every
+       recognised turn. Nothing here depends on sound.</p>
+    <ol id="turns" class="turns" aria-live="polite"></ol>
+    <p id="emptyState" class="empty">No turns yet. The signer goes first.</p>
+    <div class="btn-row">
+      <button id="btnSummary" class="btn" disabled>Copy session summary</button>
+      <button id="btnPrint" class="btn" disabled>Print summary</button>
+      <button id="btnReset" class="btn btn-ghost">Start over</button>
+    </div>
+    <pre id="summaryOut" class="summary" hidden></pre>
+  </section>
+
+  <section class="panel panel-staff" aria-labelledby="staffHeading">
+    <h2 id="staffHeading">2 · The staff reply</h2>
+    <p class="panel-sub">Staff type in English. The customer gets it back as ASL avatar
+       video <em>and</em> large text — never avatar-only.</p>
+
+    <div class="video-wrap avatar-wrap">
+      <video id="avatarVideo" controls playsinline aria-label="ASL avatar reply"></video>
+      <div id="avatarPlaceholder" class="video-placeholder">
+        <p><strong>ASL reply appears here</strong></p>
+        <p id="avatarPlaceholderText">In demo mode this panel simulates the avatar.
+           In live mode the real Sign-Speak avatar signs the reply.</p>
+      </div>
+      <div id="avatarSim" class="avatar-sim" hidden>
+        <span class="avatar-sim-hands" aria-hidden="true">🤟</span>
+        <p id="avatarSimText"></p>
+        <p class="hint">Simulated avatar (demo mode)</p>
+      </div>
+    </div>
+
+    <label class="field-label" for="staffText">Staff reply (English)</label>
+    <textarea id="staffText" rows="3" placeholder="Type the reply, or tap a quick reply below"></textarea>
+    <div id="quickReplies" class="quick-replies" aria-label="Quick replies"></div>
+    <div class="btn-row">
+      <button id="btnSendStaff" class="btn btn-primary">Send reply in ASL + text</button>
+    </div>
+
+    <details class="settings live-only" hidden>
+      <summary>Live API settings</summary>
+      <label class="field-label" for="apiKey">Sign-Speak API key (publishable s8k_pk_, inference-only)</label>
+      <input id="apiKey" type="password" autocomplete="off"
+             placeholder="Paste a public key — kept in this tab only">
+      <p class="hint">Never paste a private/root key into a web page. The key is kept in
+         session storage for this tab and is sent only to api.sign-speak.com.</p>
+      <label class="field-label" for="modelSelect">IRIS 5 model</label>
+      <select id="modelSelect"></select>
+      <p class="hint">Glimpse is fastest; gaze is most accurate. Glance is the counter default.</p>
+    </details>
+  </section>
+</main>
+
+<footer class="footer">
+  <p><strong>Privacy:</strong> CounterSign stores no video and no transcript on a server.
+     In live mode, clips go to Sign-Speak for recognition under their API terms.
+     Only sign, or upload video of people who have consented.</p>
+  <p>Built for the Sign-Speak IRIS 5 Hackathon · Recognition: <code>POST /v1/sign/translations</code>
+     (model <code>iris.5.glance</code>) · Avatar reply: <code>POST /v1/sign/generations</code></p>
+  <p id="statusLine" class="status" role="status" aria-live="polite"></p>
+</footer>
+
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="mock.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
